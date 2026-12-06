@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -21,6 +22,7 @@ var (
 	stringType = reflect.TypeOf((*string)(nil)).Elem()
 	bytesType  = reflect.TypeOf((*[]byte)(nil)).Elem()
 	byteType   = reflect.TypeOf((*byte)(nil)).Elem()
+	timeType   = reflect.TypeOf(time.Time{})
 )
 
 type formatValueOptions struct {
@@ -116,6 +118,17 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 		return nil
 	}
 	t := v.Type()
+
+	// time.Time initializes its Location lazily, guarded by a sync.Once
+	// inside (*Location).get, which only runs on calls like String or
+	// Zone - plain field access skips it. When we're about to reflect
+	// over time.Time's unexported fields directly below (done to
+	// disambiguate values whose Stringer output collides), that bypasses
+	// the guard and can race with the lazy init. Go through String first
+	// so it's synchronized before we touch it that way.
+	if opts.AvoidStringer && t == timeType && v.CanInterface() {
+		_ = v.Interface().(time.Time).Location().String()
+	}
 
 	// Check slice element for cycles.
 	if parentKind == reflect.Slice {
