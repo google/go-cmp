@@ -342,6 +342,21 @@ func (s *state) callTRFunc(f, v reflect.Value, step Transform) reflect.Value {
 	return want
 }
 
+func (s *state) callTBFunc(f, v reflect.Value) bool {
+	if !s.dynChecker.Next() {
+		return f.Call([]reflect.Value{v})[0].Bool()
+	}
+
+	c := make(chan reflect.Value)
+	go detectRaces(c, f, v)
+	got := <-c
+	want := f.Call([]reflect.Value{v})[0].Bool()
+	if !got.IsValid() || got.Bool() != want {
+		panic(fmt.Sprintf("non-deterministic function detected: %s", function.NameOf(f)))
+	}
+	return want
+}
+
 func (s *state) callTTBFunc(f, x, y reflect.Value) bool {
 	if !s.dynChecker.Next() {
 		return f.Call([]reflect.Value{x, y})[0].Bool()

@@ -143,27 +143,28 @@ func (f pathFilter) String() string {
 	return fmt.Sprintf("FilterPath(%s, %v)", function.NameOf(reflect.ValueOf(f.fnc)), f.opt)
 }
 
-// FilterValues returns a new [Option] where opt is only evaluated if filter f,
-// which is a function of the form "func(T, T) bool", returns true for the
-// current pair of values being compared. If either value is invalid or
-// the type of the values is not assignable to T, then this filter implicitly
-// returns false.
+// FilterValues returns a new [Option] where opt is only evaluated if filter f
+// matches the current pair of values. The filter may be "func(T, T) bool",
+// which tests the pair, or "func(T) bool", which must return true for each
+// value separately. If either value is invalid or the type of the values is
+// not assignable to T, then this filter implicitly returns false.
 //
-// The filter function must be
-// symmetric (i.e., agnostic to the order of the inputs) and
-// deterministic (i.e., produces the same result when given the same inputs).
-// If T is an interface, it is possible that f is called with two values with
-// different concrete types that both implement T.
+// The filter function must be deterministic (i.e., produce the same result
+// when given the same inputs). A filter that takes two values must also be
+// symmetric (i.e., agnostic to the order of the inputs).
+// If T is an interface, the two values may have different concrete types
+// that both implement T.
 //
 // The option passed in may be an [Ignore], [Transformer], [Comparer], [Options], or
 // a previously filtered [Option].
 func FilterValues(f any, opt Option) Option {
 	v := reflect.ValueOf(f)
-	if !function.IsType(v.Type(), function.ValueFilter) || v.IsNil() {
+	unary := function.IsType(v.Type(), function.ValuePredicate)
+	if (!unary && !function.IsType(v.Type(), function.ValueFilter)) || v.IsNil() {
 		panic(fmt.Sprintf("invalid values filter function: %T", f))
 	}
 	if opt := normalizeOption(opt); opt != nil {
-		vf := &valuesFilter{fnc: v, opt: opt}
+		vf := &valuesFilter{fnc: v, opt: opt, unary: unary}
 		if ti := v.Type().In(0); ti.Kind() != reflect.Interface || ti.NumMethod() > 0 {
 			vf.typ = ti
 		}
@@ -174,19 +175,27 @@ func FilterValues(f any, opt Option) Option {
 
 type valuesFilter struct {
 	core
-	typ reflect.Type  // T
-	fnc reflect.Value // func(T, T) bool
-	opt Option
+	typ   reflect.Type  // T
+	fnc   reflect.Value // func(T, T) bool or func(T) bool
+	opt   Option
+	unary bool
 }
 
 func (f valuesFilter) filter(s *state, t reflect.Type, vx, vy reflect.Value) applicableOption {
 	if !vx.IsValid() || !vx.CanInterface() || !vy.IsValid() || !vy.CanInterface() {
 		return nil
 	}
-	if (f.typ == nil || t.AssignableTo(f.typ)) && s.callTTBFunc(f.fnc, vx, vy) {
-		return f.opt.filter(s, t, vx, vy)
+	if f.typ != nil && !t.AssignableTo(f.typ) {
+		return nil
 	}
-	return nil
+	if f.unary {
+		if !s.callTBFunc(f.fnc, vx) || !s.callTBFunc(f.fnc, vy) {
+			return nil
+		}
+	} else if !s.callTTBFunc(f.fnc, vx, vy) {
+		return nil
+	}
+	return f.opt.filter(s, t, vx, vy)
 }
 
 func (f valuesFilter) String() string {

@@ -151,6 +151,20 @@ func TestOptionPanic(t *testing.T) {
 	}, {
 		label: "FilterValues",
 		fnc:   FilterValues,
+		args:  []any{func(x int) bool { return true }, Ignore()},
+	}, {
+		label:     "FilterValues",
+		fnc:       FilterValues,
+		args:      []any{(func(int) bool)(nil), Ignore()},
+		wantPanic: "invalid values filter function",
+	}, {
+		label:     "FilterValues",
+		fnc:       FilterValues,
+		args:      []any{func(x ...int) bool { return true }, Ignore()},
+		wantPanic: "invalid values filter function",
+	}, {
+		label: "FilterValues",
+		fnc:   FilterValues,
 		args:  []any{func(x, y any) bool { return true }, Ignore()},
 	}, {
 		label:     "FilterValues",
