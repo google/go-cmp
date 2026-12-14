@@ -32,6 +32,7 @@
 package cmp
 
 import (
+	"bytes"
 	"fmt"
 	"reflect"
 	"strings"
@@ -418,6 +419,17 @@ func (s *state) compareSlice(t reflect.Type, vx, vy reflect.Value) {
 	if isSlice && (vx.IsNil() || vy.IsNil()) {
 		s.report(vx.IsNil() && vy.IsNil(), 0)
 		return
+	}
+
+	// Equal byte sequences need no edit script when no option or reporter
+	// can observe the elements and the elements have no Equal method.
+	if len(s.opts) == 1 && len(s.reporters) == 0 &&
+		t.Elem().Kind() == reflect.Uint8 && t.Elem().NumMethod() == 0 {
+		if isSlice && bytes.Equal(vx.Bytes(), vy.Bytes()) ||
+			!isSlice && vx.Equal(vy) {
+			s.result.NumSame += vx.Len()
+			return
+		}
 	}
 
 	// NOTE: It is incorrect to call curPtrs.Push on the slice header pointer
