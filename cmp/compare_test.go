@@ -2954,6 +2954,68 @@ func project4Tests() []test {
 	}}
 }
 
+type unequalByte byte
+
+func (unequalByte) Equal(unequalByte) bool { return false }
+
+func TestByteSequenceEquality(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+		opts []cmp.Option
+	}{
+		{name: "different arrays", x: [2]byte{1, 2}, y: [2]byte{1, 3}},
+		{name: "different slices", x: []byte{1}, y: []byte{1, 2}},
+		{name: "nil and empty slices", x: []byte(nil), y: []byte{}},
+		{name: "element method", x: [1]unequalByte{1}, y: [1]unequalByte{1}},
+		{
+			name: "element option", x: []byte{1}, y: []byte{1},
+			opts: []cmp.Option{cmp.Comparer(func(byte, byte) bool { return false })},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if cmp.Equal(tc.x, tc.y, tc.opts...) {
+				t.Error("Equal returned true for unequal byte sequences")
+			}
+			if cmp.Diff(tc.x, tc.y, tc.opts...) == "" {
+				t.Error("Diff returned an empty string for unequal byte sequences")
+			}
+		})
+	}
+}
+
+func TestEqualByteSequenceAllocations(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+	}{
+		{"array", [1024]byte{}, [1024]byte{}},
+		{"slice", make([]byte, 1024), make([]byte, 1024)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allocs := testing.AllocsPerRun(10, func() {
+				if diff := cmp.Diff(tc.x, tc.y); diff != "" {
+					t.Fatalf("Diff for equal byte sequences is non-empty: %s", diff)
+				}
+			})
+			if allocs > 10 {
+				t.Errorf("Diff allocated %v times for equal byte sequences, want at most 10", allocs)
+			}
+		})
+	}
+}
+
+func BenchmarkEqualByteArrays(b *testing.B) {
+	type data struct {
+		Hashes [32][32]byte
+	}
+	var x, y data
+	b.ReportAllocs()
+	for b.Loop() {
+		cmp.Diff(x, y)
+	}
+}
+
 // BenchmarkBytes benchmarks the performance of performing Equal or Diff on
 // large slices of bytes.
 func BenchmarkBytes(b *testing.B) {
