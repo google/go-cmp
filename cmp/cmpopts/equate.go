@@ -67,7 +67,12 @@ func areRealF32s(x, y float32) bool {
 	return areRealF64s(float64(x), float64(y))
 }
 func (a approximator) compareF64(x, y float64) bool {
-	relMarg := a.frac * math.Min(math.Abs(x), math.Abs(y))
+	// The relative margin is zero if either value is zero since
+	// the product of an infinite fraction and zero is NaN.
+	relMarg := 0.0
+	if minAbs := math.Min(math.Abs(x), math.Abs(y)); minAbs > 0 {
+		relMarg = a.frac * minAbs
+	}
 	return math.Abs(x-y) <= math.Max(a.marg, relMarg)
 }
 func (a approximator) compareF32(x, y float32) bool {
