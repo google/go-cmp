@@ -1472,105 +1472,105 @@
 >>> TestDiff/Cycle/MapsInequal
 <<< TestDiff/Cycle/GraphInequalZeroed
   map[string]*cmp_test.CycleAlpha{
-  	"Bar": &⟪ref#0⟫{
+  	"Bar": &⟪ref#0,ref#1⟫{
   		Name: "Bar",
   		Bravos: map[string]*cmp_test.CycleBravo{
-  			"BarBuzzBravo": &⟪ref#1⟫{
+  			"BarBuzzBravo": &⟪ref#2,ref#3⟫{
 - 				ID:   102,
 + 				ID:   0,
   				Name: "BarBuzzBravo",
   				Mods: 2,
   				Alphas: map[string]*cmp_test.CycleAlpha{
-  					"Bar": &⟪ref#0⟫(...),
-  					"Buzz": &⟪ref#2⟫{
+  					"Bar": &⟪ref#1⟫(...),
+  					"Buzz": &⟪ref#4,ref#5⟫{
   						Name: "Buzz",
   						Bravos: map[string]*cmp_test.CycleBravo{
-  							"BarBuzzBravo": &⟪ref#1⟫(...),
-  							"BuzzBarBravo": &⟪ref#3⟫{
+  							"BarBuzzBravo": &⟪ref#3⟫(...),
+  							"BuzzBarBravo": &⟪ref#6,ref#7⟫{
 - 								ID:     103,
 + 								ID:     0,
   								Name:   "BuzzBarBravo",
   								Mods:   0,
-  								Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)},
+  								Alphas: {"Bar": &⟪ref#1⟫(...), "Buzz": &⟪ref#5⟫(...)},
   							},
   						},
   					},
   				},
   			},
-  			"BuzzBarBravo": &⟪ref#3⟫{
+  			"BuzzBarBravo": &⟪ref#6,ref#7⟫{
 - 				ID:   103,
 + 				ID:   0,
   				Name: "BuzzBarBravo",
   				Mods: 0,
   				Alphas: map[string]*cmp_test.CycleAlpha{
-  					"Bar": &⟪ref#0⟫(...),
-  					"Buzz": &⟪ref#2⟫{
+  					"Bar": &⟪ref#1⟫(...),
+  					"Buzz": &⟪ref#4,ref#5⟫{
   						Name: "Buzz",
   						Bravos: map[string]*cmp_test.CycleBravo{
-  							"BarBuzzBravo": &⟪ref#1⟫{
+  							"BarBuzzBravo": &⟪ref#2,ref#3⟫{
 - 								ID:     102,
 + 								ID:     0,
   								Name:   "BarBuzzBravo",
   								Mods:   2,
-  								Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)},
+  								Alphas: {"Bar": &⟪ref#1⟫(...), "Buzz": &⟪ref#5⟫(...)},
   							},
-  							"BuzzBarBravo": &⟪ref#3⟫(...),
+  							"BuzzBarBravo": &⟪ref#7⟫(...),
   						},
   					},
   				},
   			},
   		},
   	},
-  	"Buzz": &⟪ref#2⟫{
+  	"Buzz": &⟪ref#4,ref#5⟫{
   		Name: "Buzz",
   		Bravos: map[string]*cmp_test.CycleBravo{
-  			"BarBuzzBravo": &⟪ref#1⟫{
+  			"BarBuzzBravo": &⟪ref#2,ref#3⟫{
 - 				ID:   102,
 + 				ID:   0,
   				Name: "BarBuzzBravo",
   				Mods: 2,
   				Alphas: map[string]*cmp_test.CycleAlpha{
-  					"Bar": &⟪ref#0⟫{
+  					"Bar": &⟪ref#0,ref#1⟫{
   						Name: "Bar",
   						Bravos: map[string]*cmp_test.CycleBravo{
-  							"BarBuzzBravo": &⟪ref#1⟫(...),
-  							"BuzzBarBravo": &⟪ref#3⟫{
+  							"BarBuzzBravo": &⟪ref#3⟫(...),
+  							"BuzzBarBravo": &⟪ref#6,ref#7⟫{
 - 								ID:     103,
 + 								ID:     0,
   								Name:   "BuzzBarBravo",
   								Mods:   0,
-  								Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)},
+  								Alphas: {"Bar": &⟪ref#1⟫(...), "Buzz": &⟪ref#5⟫(...)},
   							},
   						},
   					},
-  					"Buzz": &⟪ref#2⟫(...),
+  					"Buzz": &⟪ref#5⟫(...),
   				},
   			},
-  			"BuzzBarBravo": &⟪ref#3⟫{
+  			"BuzzBarBravo": &⟪ref#6,ref#7⟫{
 - 				ID:   103,
 + 				ID:   0,
   				Name: "BuzzBarBravo",
   				Mods: 0,
   				Alphas: map[string]*cmp_test.CycleAlpha{
-  					"Bar": &⟪ref#0⟫{
+  					"Bar": &⟪ref#0,ref#1⟫{
   						Name: "Bar",
   						Bravos: map[string]*cmp_test.CycleBravo{
-  							"BarBuzzBravo": &⟪ref#1⟫{
+  							"BarBuzzBravo": &⟪ref#2,ref#3⟫{
 - 								ID:     102,
 + 								ID:     0,
   								Name:   "BarBuzzBravo",
   								Mods:   2,
-  								Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)},
+  								Alphas: {"Bar": &⟪ref#1⟫(...), "Buzz": &⟪ref#5⟫(...)},
   							},
-  							"BuzzBarBravo": &⟪ref#3⟫(...),
+  							"BuzzBarBravo": &⟪ref#7⟫(...),
   						},
   					},
-  					"Buzz": &⟪ref#2⟫(...),
+  					"Buzz": &⟪ref#5⟫(...),
   				},
   			},
   		},
   	},
-  	"Foo": &⟪ref#4⟫{
+  	"Foo": &⟪ref#8,ref#9⟫{
   		Name: "Foo",
   		Bravos: map[string]*cmp_test.CycleBravo{
   			"FooBravo": &{
@@ -1578,7 +1578,7 @@
 + 				ID:     0,
   				Name:   "FooBravo",
   				Mods:   100,
-  				Alphas: {"Foo": &⟪ref#4⟫(...)},
+  				Alphas: {"Foo": &⟪ref#9⟫(...)},
   			},
   		},
   	},
@@ -1595,44 +1595,44 @@
   				Mods: 2,
   				Alphas: map[string]*cmp_test.CycleAlpha{
   					"Bar": &⟪ref#0⟫(...),
-  					"Buzz": &⟪ref#2⟫{
+  					"Buzz": &⟪ref#2,ref#3⟫{
   						Name: "Buzz",
   						Bravos: map[string]*cmp_test.CycleBravo{
   							"BarBuzzBravo": &⟪ref#1⟫(...),
-  							"BuzzBarBravo": &⟪ref#3⟫{
+  							"BuzzBarBravo": &⟪ref#4⟫{
   								ID:     103,
   								Name:   "BuzzBarBravo",
   								Mods:   0,
 - 								Alphas: nil,
-+ 								Alphas: map[string]*cmp_test.CycleAlpha{"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)},
++ 								Alphas: map[string]*cmp_test.CycleAlpha{"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#3⟫(...)},
   							},
   						},
   					},
   				},
   			},
-  			"BuzzBarBravo": &⟪ref#3⟫{
+  			"BuzzBarBravo": &⟪ref#4⟫{
   				ID:   103,
   				Name: "BuzzBarBravo",
   				Mods: 0,
   				Alphas: map[string]*cmp_test.CycleAlpha{
   					"Bar": &⟪ref#0⟫(...),
-  					"Buzz": &⟪ref#2⟫{
+  					"Buzz": &⟪ref#2,ref#3⟫{
   						Name: "Buzz",
   						Bravos: map[string]*cmp_test.CycleBravo{
-  							"BarBuzzBravo": &⟪ref#1⟫{ID: 102, Name: "BarBuzzBravo", Mods: 2, Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)}},
+  							"BarBuzzBravo": &⟪ref#1⟫{ID: 102, Name: "BarBuzzBravo", Mods: 2, Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#3⟫(...)}},
 - 							"BuzzBarBravo": &{ID: 103, Name: "BuzzBarBravo"},
-+ 							"BuzzBarBravo": &⟪ref#3⟫(...),
++ 							"BuzzBarBravo": &⟪ref#4⟫(...),
   						},
   					},
   				},
   			},
   		},
   	},
-  	"Buzz": &⟪ref#2⟫{
+  	"Buzz": &⟪ref#2,ref#3⟫{
   		Name: "Buzz",
   		Bravos: map[string]*cmp_test.CycleBravo{
-  			"BarBuzzBravo": &⟪ref#1⟫{ID: 102, Name: "BarBuzzBravo", Mods: 2, Alphas: {"Bar": &⟪ref#0⟫{Name: "Bar", Bravos: {"BarBuzzBravo": &⟪ref#1⟫(...), "BuzzBarBravo": &⟪ref#3⟫{ID: 103, Name: "BuzzBarBravo", Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#2⟫(...)}}}}, "Buzz": &⟪ref#2⟫(...)}},
-  			"BuzzBarBravo": &⟪ref#3⟫{
+  			"BarBuzzBravo": &⟪ref#1⟫{ID: 102, Name: "BarBuzzBravo", Mods: 2, Alphas: {"Bar": &⟪ref#0⟫{Name: "Bar", Bravos: {"BarBuzzBravo": &⟪ref#1⟫(...), "BuzzBarBravo": &⟪ref#4⟫{ID: 103, Name: "BuzzBarBravo", Alphas: {"Bar": &⟪ref#0⟫(...), "Buzz": &⟪ref#3⟫(...)}}}}, "Buzz": &⟪ref#3⟫(...)}},
+  			"BuzzBarBravo": &⟪ref#4⟫{
   				ID:     103,
   				Name:   "BuzzBarBravo",
   				Mods:   0,
@@ -1640,14 +1640,14 @@
 + 				Alphas: map[string]*cmp_test.CycleAlpha{
 + 					"Bar": &⟪ref#0⟫{
 + 						Name:   "Bar",
-+ 						Bravos: map[string]*cmp_test.CycleBravo{"BarBuzzBravo": &⟪ref#1⟫{...}, "BuzzBarBravo": &⟪ref#3⟫(...)},
++ 						Bravos: map[string]*cmp_test.CycleBravo{"BarBuzzBravo": &⟪ref#1⟫{...}, "BuzzBarBravo": &⟪ref#4⟫(...)},
 + 					},
-+ 					"Buzz": &⟪ref#2⟫(...),
++ 					"Buzz": &⟪ref#3⟫(...),
 + 				},
   			},
   		},
   	},
-  	"Foo": &⟪ref#4⟫{Name: "Foo", Bravos: {"FooBravo": &{ID: 101, Name: "FooBravo", Mods: 100, Alphas: {"Foo": &⟪ref#4⟫(...)}}}},
+  	"Foo": &⟪ref#5,ref#6⟫{Name: "Foo", Bravos: {"FooBravo": &{ID: 101, Name: "FooBravo", Mods: 100, Alphas: {"Foo": &⟪ref#6⟫(...)}}}},
   }
 >>> TestDiff/Cycle/GraphInequalStruct
 <<< TestDiff/Project1/ProtoInequal
