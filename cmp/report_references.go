@@ -209,7 +209,7 @@ func resolveReferences(s textNode) {
 				id0, ok0 := ptrIDs[p.pp[0]]
 				id1, ok1 := ptrIDs[p.pp[1]]
 				isPair := pairedTrunkPtrs[p.pp[0]] == p.pp[1] && pairedTrunkPtrs[p.pp[1]] == p.pp[0]
-				if isPair {
+				if isPair && print0 && print1 {
 					var id uint
 					assert(ok0 == ok1) // must be seen together or not at all
 					if ok0 {
@@ -221,6 +221,18 @@ func resolveReferences(s textNode) {
 						ptrIDs[p.pp[1]] = id
 					}
 					trunk.Prefix = updateReferencePrefix(trunk.Prefix, formatReference(id))
+				} else if isPair && print0 != print1 {
+					// A single reference on one side does not establish that the
+					// paired pointers represent the same node.
+					if !ok0 {
+						id0 = newID()
+						ptrIDs[p.pp[0]] = id0
+					}
+					if !ok1 {
+						id1 = newID()
+						ptrIDs[p.pp[1]] = id1
+					}
+					trunk.Prefix = updateReferencePrefix(trunk.Prefix, formatReference(id0)+","+formatReference(id1))
 				} else {
 					if print0 && !ok0 {
 						id0 = newID()
