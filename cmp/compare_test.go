@@ -3018,3 +3018,19 @@ func BenchmarkBytes(b *testing.B) {
 		})
 	}
 }
+
+func TestDiffDissimilarTruncatedStrings(t *testing.T) {
+	// Single-lined strings that differ more than they are similar are
+	// normally reported as a plain removal and insertion. When such strings
+	// are too long to be printed in full, the specialized diff must still be
+	// used so that a difference past the truncation point is reported.
+	meta := strings.Repeat("z", 1100)
+	x := fmt.Sprintf(`{"id":"1","meta":"%s","payload":"%s"}`, meta, strings.Repeat("a", 4096))
+	y := fmt.Sprintf(`{"id":"2","meta":"%s","payload":"%s"}`, meta, strings.Repeat("b", 4096))
+	got := cmp.Diff(x, y)
+	for _, want := range []string{`"1"`, `"2"`, "aaaaa", "bbbbb"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Diff output does not contain %q:\n%s", want, got)
+		}
+	}
+}

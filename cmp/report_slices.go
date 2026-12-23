@@ -88,13 +88,27 @@ func (opts formatOptions) CanFormatDiffSlice(v *valueNode) bool {
 	// Avoid specialized diffing of single-lined strings that differ more than
 	// they are similar (e.g., two random UUIDs). Splitting such strings into
 	// fragments obscures the difference rather than highlighting it.
+	// Only do so when the ordinary formatter prints both strings in full,
+	// since otherwise a difference past the truncation point would be lost.
 	if t.Kind() == reflect.String {
 		sx, sy := vx.String(), vy.String()
-		if !strings.Contains(sx, "\n") && !strings.Contains(sy, "\n") && isMostlyDissimilar(sx, sy) {
+		if !strings.Contains(sx, "\n") && !strings.Contains(sy, "\n") &&
+			opts.formatsStringInFull(sx) && opts.formatsStringInFull(sy) &&
+			isMostlyDissimilar(sx, sy) {
 			return false
 		}
 	}
 	return true
+}
+
+// formatsStringInFull reports whether formatString prints s without
+// truncating it at the current verbosity level.
+func (opts formatOptions) formatsStringInFull(s string) bool {
+	if !opts.LimitVerbosity {
+		return true
+	}
+	maxLen := (1 << opts.verbosity()) << 5 // must match formatString
+	return len(s) <= maxLen+len(textEllipsis)
 }
 
 // isMostlyDissimilar reports whether sx and sy have more differing bytes
