@@ -2984,6 +2984,41 @@ func TestByteSequenceEquality(t *testing.T) {
 	}
 }
 
+// leafCounter is a reporter that counts the compared leaf values.
+type leafCounter int
+
+func (*leafCounter) PushStep(cmp.PathStep) {}
+func (c *leafCounter) Report(cmp.Result)   { *c++ }
+func (*leafCounter) PopStep()              {}
+
+func TestEqualByteSequenceReporter(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+	}{
+		{"array", [3]byte{1, 2, 3}, [3]byte{1, 2, 3}},
+		{"slice", []byte{1, 2, 3}, []byte{1, 2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got leafCounter
+			if !cmp.Equal(tc.x, tc.y, cmp.Reporter(&got)) {
+				t.Error("Equal returned false for equal byte sequences")
+			}
+			if got != 3 {
+				t.Errorf("Equal reported %d elements, want 3", got)
+			}
+
+			got = 0
+			if diff := cmp.Diff(tc.x, tc.y, cmp.Reporter(&got)); diff != "" {
+				t.Errorf("Diff for equal byte sequences is non-empty: %s", diff)
+			}
+			if got != 3 {
+				t.Errorf("Diff reported %d elements, want 3", got)
+			}
+		})
+	}
+}
+
 func TestEqualByteSequenceAllocations(t *testing.T) {
 	for _, tc := range []struct {
 		name string
