@@ -2954,6 +2954,103 @@ func project4Tests() []test {
 	}}
 }
 
+type unequalByte byte
+
+func (unequalByte) Equal(unequalByte) bool { return false }
+
+func TestByteSequenceEquality(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+		opts []cmp.Option
+	}{
+		{name: "different arrays", x: [2]byte{1, 2}, y: [2]byte{1, 3}},
+		{name: "different slices", x: []byte{1}, y: []byte{1, 2}},
+		{name: "nil and empty slices", x: []byte(nil), y: []byte{}},
+		{name: "element method", x: [1]unequalByte{1}, y: [1]unequalByte{1}},
+		{
+			name: "element option", x: []byte{1}, y: []byte{1},
+			opts: []cmp.Option{cmp.Comparer(func(byte, byte) bool { return false })},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if cmp.Equal(tc.x, tc.y, tc.opts...) {
+				t.Error("Equal returned true for unequal byte sequences")
+			}
+			if cmp.Diff(tc.x, tc.y, tc.opts...) == "" {
+				t.Error("Diff returned an empty string for unequal byte sequences")
+			}
+		})
+	}
+}
+
+// leafCounter is a reporter that counts the compared leaf values.
+type leafCounter int
+
+func (*leafCounter) PushStep(cmp.PathStep) {}
+func (c *leafCounter) Report(cmp.Result)   { *c++ }
+func (*leafCounter) PopStep()              {}
+
+func TestEqualByteSequenceReporter(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+	}{
+		{"array", [3]byte{1, 2, 3}, [3]byte{1, 2, 3}},
+		{"slice", []byte{1, 2, 3}, []byte{1, 2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got leafCounter
+			if !cmp.Equal(tc.x, tc.y, cmp.Reporter(&got)) {
+				t.Error("Equal returned false for equal byte sequences")
+			}
+			if got != 3 {
+				t.Errorf("Equal reported %d elements, want 3", got)
+			}
+
+			got = 0
+			if diff := cmp.Diff(tc.x, tc.y, cmp.Reporter(&got)); diff != "" {
+				t.Errorf("Diff for equal byte sequences is non-empty: %s", diff)
+			}
+			if got != 3 {
+				t.Errorf("Diff reported %d elements, want 3", got)
+			}
+		})
+	}
+}
+
+func TestEqualByteSequenceAllocations(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		x, y any
+	}{
+		{"array", [1024]byte{}, [1024]byte{}},
+		{"slice", make([]byte, 1024), make([]byte, 1024)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allocs := testing.AllocsPerRun(10, func() {
+				if diff := cmp.Diff(tc.x, tc.y); diff != "" {
+					t.Fatalf("Diff for equal byte sequences is non-empty: %s", diff)
+				}
+			})
+			if allocs > 10 {
+				t.Errorf("Diff allocated %v times for equal byte sequences, want at most 10", allocs)
+			}
+		})
+	}
+}
+
+func BenchmarkEqualByteArrays(b *testing.B) {
+	type data struct {
+		Hashes [32][32]byte
+	}
+	var x, y data
+	b.ReportAllocs()
+	for b.Loop() {
+		cmp.Diff(x, y)
+	}
+}
+
 // BenchmarkBytes benchmarks the performance of performing Equal or Diff on
 // large slices of bytes.
 func BenchmarkBytes(b *testing.B) {
