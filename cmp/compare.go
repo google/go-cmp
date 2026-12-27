@@ -449,34 +449,42 @@ func (s *state) compareSlice(t reflect.Type, vx, vy reflect.Value) {
 		return step
 	}
 
-	// Ignore options are able to ignore missing elements in a slice.
-	// However, detecting these reliably requires an optimal differencing
-	// algorithm, for which diff.Difference is not.
-	//
-	// Instead, we first iterate through both slices to detect which elements
-	// would be ignored if standing alone. The index of non-discarded elements
-	// are stored in a separate slice, which diffing is then performed on.
-	var indexesX, indexesY []int
+	var edits diff.EditScript
 	var ignoredX, ignoredY []bool
-	for ix := 0; ix < vx.Len(); ix++ {
-		ignored := s.statelessCompare(withIndexes(ix, -1)).NumDiff == 0
-		if !ignored {
-			indexesX = append(indexesX, ix)
+	if len(s.opts) == 1 {
+		// Only the built-in validator is present, so no elements can be ignored.
+		edits = diff.Difference(vx.Len(), vy.Len(), func(ix, iy int) diff.Result {
+			return s.statelessCompare(withIndexes(ix, iy))
+		})
+	} else {
+		// Ignore options are able to ignore missing elements in a slice.
+		// However, detecting these reliably requires an optimal differencing
+		// algorithm, for which diff.Difference is not.
+		//
+		// Instead, we first iterate through both slices to detect which elements
+		// would be ignored if standing alone. The index of non-discarded elements
+		// are stored in a separate slice, which diffing is then performed on.
+		var indexesX, indexesY []int
+		for ix := 0; ix < vx.Len(); ix++ {
+			ignored := s.statelessCompare(withIndexes(ix, -1)).NumDiff == 0
+			if !ignored {
+				indexesX = append(indexesX, ix)
+			}
+			ignoredX = append(ignoredX, ignored)
 		}
-		ignoredX = append(ignoredX, ignored)
-	}
-	for iy := 0; iy < vy.Len(); iy++ {
-		ignored := s.statelessCompare(withIndexes(-1, iy)).NumDiff == 0
-		if !ignored {
-			indexesY = append(indexesY, iy)
+		for iy := 0; iy < vy.Len(); iy++ {
+			ignored := s.statelessCompare(withIndexes(-1, iy)).NumDiff == 0
+			if !ignored {
+				indexesY = append(indexesY, iy)
+			}
+			ignoredY = append(ignoredY, ignored)
 		}
-		ignoredY = append(ignoredY, ignored)
-	}
 
-	// Compute an edit-script for slices vx and vy (excluding ignored elements).
-	edits := diff.Difference(len(indexesX), len(indexesY), func(ix, iy int) diff.Result {
-		return s.statelessCompare(withIndexes(indexesX[ix], indexesY[iy]))
-	})
+		// Compute an edit-script for slices vx and vy (excluding ignored elements).
+		edits = diff.Difference(len(indexesX), len(indexesY), func(ix, iy int) diff.Result {
+			return s.statelessCompare(withIndexes(indexesX[ix], indexesY[iy]))
+		})
+	}
 
 	// Replay the ignore-scripts and the edit-script.
 	var ix, iy int
