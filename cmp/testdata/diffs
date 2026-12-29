@@ -254,6 +254,34 @@
   	})),
   }
 >>> TestDiff/Transformer/AcyclicString
+<<< TestDiff/Transformer/MultilineField
+  cmp_test.testLog{
+  	SystemErr: Inverse(simplify, (
+  		"""
+  		... // 48 identical lines
+  		hello
+  		hello
++ 		world
+  		"""
+  	)),
+  }
+>>> TestDiff/Transformer/MultilineField
+<<< TestDiff/Transformer/NestedMultilineField
+  map[string]*cmp_test.testLog{
+  	"case": &{
+  		SystemErr: Inverse(normalize, (
+  			"""
+  			... // 48 identical lines
+  			HELLO
+  			HELLO
+- 			OLD FAILURE
++ 			NEW FAILURE
++ 			EXTRA DETAILS
+  			"""
+  		)),
+  	},
+  }
+>>> TestDiff/Transformer/NestedMultilineField
 <<< TestDiff/Reporter/PanicStringer
   struct{ X fmt.Stringer }{
 - 	X: struct{ fmt.Stringer }{},

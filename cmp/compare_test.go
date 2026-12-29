@@ -716,6 +716,9 @@ func transformerTests() []test {
 		Bytes  []byte
 	}
 
+	type testLog struct{ SystemErr string }
+	prefix := strings.Repeat("hello\n", 50)
+
 	const label = "Transformer"
 
 	transformOnce := func(name string, f any) cmp.Option {
@@ -831,6 +834,24 @@ func transformerTests() []test {
 		},
 		wantEqual: false,
 		reason:    "string -> []string and []byte -> [][]byte transformer only applied once",
+	}, {
+		label: label + "/MultilineField",
+		x:     testLog{SystemErr: prefix},
+		y:     testLog{SystemErr: prefix + "world\n"},
+		opts: []cmp.Option{
+			cmpopts.AcyclicTransformer("simplify", func(s string) string { return s }),
+		},
+		wantEqual: false,
+		reason:    "an added line in a transformed field should be visible after a long common prefix",
+	}, {
+		label: label + "/NestedMultilineField",
+		x:     map[string]*testLog{"case": {SystemErr: prefix + "old failure\n"}},
+		y:     map[string]*testLog{"case": {SystemErr: prefix + "new failure\nextra details\n"}},
+		opts: []cmp.Option{
+			cmpopts.AcyclicTransformer("normalize", strings.ToUpper),
+		},
+		wantEqual: false,
+		reason:    "show the transformed lines even when a single-field struct is nested under a map key and pointer",
 	}, {
 		label: label + "/CyclicString",
 		x:     "a\nb\nc\n",
