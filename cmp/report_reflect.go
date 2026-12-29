@@ -28,19 +28,39 @@ type valueDetail struct {
 	truncated bool
 }
 
+// maxEntries spends extra detail on depth, without widening lists already
+// shown or changing the format chosen for strings nested inside them.
+func (opts *formatOptions) maxEntries(n int) int {
+	if !opts.LimitVerbosity {
+		return n
+	}
+	level := opts.verbosity()
+	if level == 0 && opts.detail != nil && opts.VerbosityLevel+opts.detail.extra > 0 {
+		level = 1
+	}
+	opts.VerbosityLevel--
+	return ((1 << level) >> 1) << 2 // 0, 4, 8, 16, 32, etc...
+}
+
 func (opts formatOptions) appendEllipsis(list *textList) {
-	// Retry a composite hidden entirely by the depth limit. A long list
-	// with a visible prefix already gives the reader a useful sample.
-	if len(*list) == 0 {
-		opts.markTruncated()
+	// A long list with a visible prefix already gives a useful sample.
+	if len(*list) == 0 && opts.detail != nil {
+		opts.detail.truncated = true
 	}
 	list.AppendEllipsis(diffStats{})
 }
 
-func (opts formatOptions) markTruncated() {
-	if opts.detail != nil {
-		opts.detail.truncated = true
+// Only try to show a truncated string if it could fit in full. In particular,
+// avoid repeatedly calling String on values whose output alone is too large.
+func (opts formatOptions) expandString(s string) bool {
+	if opts.detail == nil || len(s) > maxExpandedDiffBytes {
+		return false
 	}
+	if opts.detail.extra == 0 {
+		opts.detail.truncated = true
+		return false
+	}
+	return true
 }
 
 type formatValueOptions struct {
@@ -204,11 +224,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 	case reflect.Struct:
 		var list textList
 		v := makeAddressable(v) // needed for retrieveUnexportedField
-		maxLen := v.NumField()
-		if opts.LimitVerbosity {
-			maxLen = ((1 << opts.verbosity()) >> 1) << 2 // 0, 4, 8, 16, 32, etc...
-			opts.VerbosityLevel--
-		}
+		maxLen := opts.maxEntries(v.NumField())
 		for i := 0; i < v.NumField(); i++ {
 			vv := v.Field(i)
 			if vv.IsZero() {
@@ -244,11 +260,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 
 		fallthrough
 	case reflect.Array:
-		maxLen := v.Len()
-		if opts.LimitVerbosity {
-			maxLen = ((1 << opts.verbosity()) >> 1) << 2 // 0, 4, 8, 16, 32, etc...
-			opts.VerbosityLevel--
-		}
+		maxLen := opts.maxEntries(v.Len())
 		var list textList
 		for i := 0; i < v.Len(); i++ {
 			if len(list) == maxLen {
@@ -277,11 +289,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 		}
 		defer ptrs.Pop()
 
-		maxLen := v.Len()
-		if opts.LimitVerbosity {
-			maxLen = ((1 << opts.verbosity()) >> 1) << 2 // 0, 4, 8, 16, 32, etc...
-			opts.VerbosityLevel--
-		}
+		maxLen := opts.maxEntries(v.Len())
 		var list textList
 		for _, k := range value.SortKeys(v.MapKeys()) {
 			if len(list) == maxLen {
@@ -290,6 +298,11 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 			}
 			sk := formatMapKey(k, false, ptrs)
 			sv := opts.WithTypeMode(elideType).FormatValue(v.MapIndex(k), t.Kind(), ptrs)
+			if sv == nil {
+				// A key containing NaN cannot be looked up, even in the same map.
+				// Show the key without guessing which value it belongs to.
+				sv = textEllipsis
+			}
 			list = append(list, textRecord{Key: sk, Value: sv})
 		}
 
@@ -356,8 +369,7 @@ func (opts formatOptions) formatString(prefix, s string) textNode {
 		var list textList
 		list = append(list, textRecord{Diff: opts.DiffMode, Value: textLine(prefix + `"""`), ElideComma: true})
 		for i, line := range lines {
-			if numElided := len(lines) - i; i == maxLines-1 && numElided > 1 {
-				opts.markTruncated()
+			if numElided := len(lines) - i; i == maxLines-1 && numElided > 1 && !opts.expandString(s) {
 				comment := commentString(fmt.Sprintf("%d elided lines", numElided))
 				list = append(list, textRecord{Diff: opts.DiffMode, Value: textEllipsis, ElideComma: true, Comment: comment})
 				break
@@ -369,8 +381,7 @@ func (opts formatOptions) formatString(prefix, s string) textNode {
 	}
 
 	// Format the string as a single-line quoted string.
-	if len(s) > maxLen+len(textEllipsis) {
-		opts.markTruncated()
+	if len(s) > maxLen+len(textEllipsis) && !opts.expandString(s) {
 		return textLine(prefix + formatString(s[:maxLen]) + string(textEllipsis))
 	}
 	return textLine(prefix + formatString(s))

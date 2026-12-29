@@ -124,8 +124,6 @@ func (opts formatOptions) FormatDiff(v *valueNode, ptrs *pointerReferences) (out
 		// Leave context records and the number of differences unchanged.
 		if v.NumDiff == 0 {
 			opts.detail = nil
-		} else if opts.detail != nil {
-			opts.VerbosityLevel += opts.detail.extra
 		}
 		switch opts.DiffMode {
 		case diffUnknown, diffIdentical:
