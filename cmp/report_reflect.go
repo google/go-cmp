@@ -23,6 +23,26 @@ var (
 	byteType   = reflect.TypeOf((*byte)(nil)).Elem()
 )
 
+type valueDetail struct {
+	extra     int
+	truncated bool
+}
+
+func (opts formatOptions) appendEllipsis(list *textList) {
+	// Retry a composite hidden entirely by the depth limit. A long list
+	// with a visible prefix already gives the reader a useful sample.
+	if len(*list) == 0 {
+		opts.markTruncated()
+	}
+	list.AppendEllipsis(diffStats{})
+}
+
+func (opts formatOptions) markTruncated() {
+	if opts.detail != nil {
+		opts.detail.truncated = true
+	}
+}
+
 type formatValueOptions struct {
 	// AvoidStringer controls whether to avoid calling custom stringer
 	// methods like error.Error or fmt.Stringer.String.
@@ -195,7 +215,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 				continue // Elide fields with zero values
 			}
 			if len(list) == maxLen {
-				list.AppendEllipsis(diffStats{})
+				opts.appendEllipsis(&list)
 				break
 			}
 			sf := t.Field(i)
@@ -232,7 +252,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 		var list textList
 		for i := 0; i < v.Len(); i++ {
 			if len(list) == maxLen {
-				list.AppendEllipsis(diffStats{})
+				opts.appendEllipsis(&list)
 				break
 			}
 			s := opts.WithTypeMode(elideType).FormatValue(v.Index(i), t.Kind(), ptrs)
@@ -265,7 +285,7 @@ func (opts formatOptions) FormatValue(v reflect.Value, parentKind reflect.Kind, 
 		var list textList
 		for _, k := range value.SortKeys(v.MapKeys()) {
 			if len(list) == maxLen {
-				list.AppendEllipsis(diffStats{})
+				opts.appendEllipsis(&list)
 				break
 			}
 			sk := formatMapKey(k, false, ptrs)
@@ -337,6 +357,7 @@ func (opts formatOptions) formatString(prefix, s string) textNode {
 		list = append(list, textRecord{Diff: opts.DiffMode, Value: textLine(prefix + `"""`), ElideComma: true})
 		for i, line := range lines {
 			if numElided := len(lines) - i; i == maxLines-1 && numElided > 1 {
+				opts.markTruncated()
 				comment := commentString(fmt.Sprintf("%d elided lines", numElided))
 				list = append(list, textRecord{Diff: opts.DiffMode, Value: textEllipsis, ElideComma: true, Comment: comment})
 				break
@@ -349,6 +370,7 @@ func (opts formatOptions) formatString(prefix, s string) textNode {
 
 	// Format the string as a single-line quoted string.
 	if len(s) > maxLen+len(textEllipsis) {
+		opts.markTruncated()
 		return textLine(prefix + formatString(s[:maxLen]) + string(textEllipsis))
 	}
 	return textLine(prefix + formatString(s))

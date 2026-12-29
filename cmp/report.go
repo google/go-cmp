@@ -41,10 +41,24 @@ func (r *defaultReporter) String() string {
 	if r.root.NumDiff == 0 {
 		return ""
 	}
-	ptrs := new(pointerReferences)
-	text := formatOptions{}.FormatDiff(r.root, ptrs)
-	resolveReferences(text)
-	return text.String()
+	// A depth limit alone can hide most of a small change. Try a few
+	// progressively more detailed renderings of truncated values, keeping
+	// the last one that fits. Never shorten an already large report.
+	const budget = 1 << 10
+	var report string
+	for extra := 0; ; extra++ {
+		detail := &valueDetail{extra: extra}
+		text := formatOptions{detail: detail}.FormatDiff(r.root, new(pointerReferences))
+		resolveReferences(text)
+		s := text.String()
+		if extra > 0 && len(s) > budget {
+			return report
+		}
+		if !detail.truncated || len(s) >= budget || extra == 3 {
+			return s
+		}
+		report = s
+	}
 }
 
 func assert(ok bool) {

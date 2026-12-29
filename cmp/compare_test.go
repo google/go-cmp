@@ -190,6 +190,39 @@ func TestDiff(t *testing.T) {
 	}
 }
 
+// A small difference should not hide the contents of a changed value simply
+// because it is deeply nested. See https://github.com/google/go-cmp/issues/264.
+func TestDiffVerbosity(t *testing.T) {
+	type build struct{ Name string }
+	type change struct{ Added, Removed []*build }
+	var empty []change
+	changes := []change{{
+		Added:   []*build{{Name: "linux"}},
+		Removed: []*build{{Name: "macOS"}},
+	}}
+	for _, diff := range []string{cmp.Diff(empty, changes), cmp.Diff(changes, empty)} {
+		if !strings.Contains(diff, "linux") || !strings.Contains(diff, "macOS") {
+			t.Errorf("missing build names in diff:\n%s", diff)
+		}
+	}
+
+	// A longer string can fit in full, even inside a map.
+	message := strings.Repeat("x", 150) + "end"
+	if diff := cmp.Diff(map[string]string(nil), map[string]string{"log": message}); !strings.Contains(diff, message) {
+		t.Errorf("missing end of message in diff:\n%s", diff)
+	}
+
+	// Expanding just one level here would produce more than 1 KiB.
+	large := make([][][][]string, 12)
+	for i := range large {
+		s := strings.Repeat("a", 30)
+		large[i] = [][][]string{{{s, s, s, s}}}
+	}
+	if diff := cmp.Diff([][][][]string(nil), large); strings.Contains(diff, "aaaa") {
+		t.Errorf("expanded a large diff:\n%s", diff)
+	}
+}
+
 func comparerTests() []test {
 	const label = "Comparer"
 
