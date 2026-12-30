@@ -339,7 +339,7 @@ func (opts formatOptions) formatDiffList(recs []reportRecord, k reflect.Kind, pt
 				out := opts.FormatDiffSlice(r.Value)
 				list = append(list, textRecord{Key: formatKey(r.Key), Value: out})
 				keys = append(keys, r.Key)
-			case r.Value.NumChildren == r.Value.MaxDepth:
+			case opts.canFormatAsPair(r.Value):
 				outx := opts.WithDiffMode(diffRemoved).FormatDiff(r.Value, ptrs)
 				outy := opts.WithDiffMode(diffInserted).FormatDiff(r.Value, ptrs)
 				for i := 0; i <= maxVerbosityPreset && outx != nil && outy != nil && outx.Equal(outy); i++ {
@@ -402,6 +402,28 @@ func (opts formatOptions) formatDiffList(recs []reportRecord, k reflect.Kind, pt
 	}
 
 	return &textWrap{Prefix: "{", Value: list, Suffix: "}"}
+}
+
+// canFormatAsPair reports whether to print a record as separate - and + values.
+func (opts formatOptions) canFormatAsPair(v *valueNode) bool {
+	if v.NumChildren != v.MaxDepth {
+		return false
+	}
+	if v.NumTransformed == 0 {
+		return true
+	}
+
+	// This subtree is a single path. Keep both sides together if the
+	// transformed string at the end can be diffed directly. Formatting
+	// each side separately can elide the only line that changed.
+	for v.MaxDepth > 0 {
+		if v.Value != nil {
+			v = v.Value
+		} else {
+			v = v.Records[0].Value
+		}
+	}
+	return v.Type.Kind() != reflect.String || !opts.CanFormatDiffSlice(v)
 }
 
 // coalesceAdjacentRecords coalesces the list of records into groups of
