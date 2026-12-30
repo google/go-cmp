@@ -143,11 +143,12 @@ func (ms mapSorter) sort(x any) any {
 		{Name: "V", Type: src.Type().Elem()},
 	})
 	dst := reflect.MakeSlice(reflect.SliceOf(outType), src.Len(), src.Len())
-	for i, k := range src.MapKeys() {
-		v := reflect.New(outType).Elem()
-		v.Field(0).Set(k)
-		v.Field(1).Set(src.MapIndex(k))
-		dst.Index(i).Set(v)
+	// Read keys and values together since looking up a key containing NaN fails.
+	iter := src.MapRange()
+	for i := 0; iter.Next(); i++ {
+		v := dst.Index(i)
+		v.Field(0).SetIterKey(iter)
+		v.Field(1).SetIterValue(iter)
 	}
 	sort.Slice(dst.Interface(), func(i, j int) bool { return ms.less(dst, i, j) })
 	ms.checkSort(dst)
