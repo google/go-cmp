@@ -6,6 +6,7 @@ package cmpopts
 
 import (
 	"bytes"
+	stdcmp "cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -189,6 +190,20 @@ func TestOptions(t *testing.T) {
 		},
 		wantEqual: true,
 		reason:    "no panics because SortSlices used with valid less function; equal because EquateNaNs is used",
+	}, {
+		label:     "SortMaps+EquateNaNs",
+		x:         map[float64]string{1: "one", math.NaN(): "unknown"},
+		y:         map[float64]string{math.NaN(): "unknown", 1: "one"},
+		opts:      []cmp.Option{SortMaps(stdcmp.Compare[float64]), EquateNaNs()},
+		wantEqual: true,
+		reason:    "equal because SortMaps preserves the value associated with the NaN key",
+	}, {
+		label:     "SortMaps+EquateNaNs",
+		x:         map[float64]string{1: "one", math.NaN(): "unknown"},
+		y:         map[float64]string{1: "one", math.NaN(): "missing"},
+		opts:      []cmp.Option{SortMaps(stdcmp.Compare[float64]), EquateNaNs()},
+		wantEqual: false,
+		reason:    "not equal because the values associated with the NaN keys differ",
 	}, {
 		label: "SortMaps",
 		x: map[time.Time]string{
