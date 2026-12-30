@@ -190,6 +190,81 @@ func TestDiff(t *testing.T) {
 	}
 }
 
+// A small difference should not hide the contents of a changed value simply
+// because it is deeply nested. See https://github.com/google/go-cmp/issues/264.
+func TestDiffVerbosity(t *testing.T) {
+	type build struct{ Name string }
+	type change struct{ Added, Removed []*build }
+	var empty []change
+	changes := []change{{
+		Added:   []*build{{Name: "linux"}},
+		Removed: []*build{{Name: "macOS"}},
+	}}
+	for _, diff := range []string{cmp.Diff(empty, changes), cmp.Diff(changes, empty)} {
+		if !strings.Contains(diff, "linux") || !strings.Contains(diff, "macOS") {
+			t.Errorf("missing build names in diff:\n%s", diff)
+		}
+	}
+
+	// A longer string can fit in full, even inside a map.
+	message := strings.Repeat("x", 150) + "end"
+	if diff := cmp.Diff(map[string]string(nil), map[string]string{"log": message}); !strings.Contains(diff, message) {
+		t.Errorf("missing end of message in diff:\n%s", diff)
+	}
+
+	// Expanding just one level here would produce more than 1 KiB.
+	large := make([][][][]string, 12)
+	for i := range large {
+		s := strings.Repeat("a", 30)
+		large[i] = [][][]string{{{s, s, s, s}}}
+	}
+	if diff := cmp.Diff([][][][]string(nil), large); strings.Contains(diff, "aaaa") {
+		t.Errorf("expanded a large diff:\n%s", diff)
+	}
+}
+
+// A whole map can be added or removed without comparing individual keys.
+// Expanding it must handle keys that cannot be looked up in the same map.
+func TestDiffNestedNaNKey(t *testing.T) {
+	type nested [][][]map[float64]string
+	var empty nested
+	values := nested{{{{math.NaN(): "unreachable", 1: "visible"}}}}
+	for _, diff := range []string{cmp.Diff(empty, values), cmp.Diff(values, empty)} {
+		if !strings.Contains(diff, "NaN: ...") || !strings.Contains(diff, "visible") {
+			t.Errorf("unexpected diff for a nested map with a NaN key:\n%s", diff)
+		}
+	}
+}
+
+func TestDiffExpandedLineEndings(t *testing.T) {
+	type text string
+	type body struct {
+		Msg     text
+		Context bool
+	}
+	s := "first\n" + strings.Repeat("x", 270) + "\na\nb"
+	x, y := body{Msg: text(strings.ReplaceAll(s, "\n", "\r\n"))}, body{Msg: text(s)}
+	diff := cmp.Diff(x, y, cmp.Comparer(func(a, b text) bool { return a == b }))
+	if !strings.Contains(diff, "first\\r\\n") || !strings.Contains(diff, "first\\n") {
+		t.Errorf("expanding a long line hid different line endings:\n%s", diff)
+	}
+}
+
+type countingStringer struct{ calls int }
+
+func (s *countingStringer) String() string {
+	s.calls++
+	return strings.Repeat("x", 4096)
+}
+
+func TestDiffOversizedStringer(t *testing.T) {
+	s := new(countingStringer)
+	cmp.Diff([]*countingStringer(nil), []*countingStringer{s})
+	if s.calls != 1 {
+		t.Errorf("String called %d times for an oversized result, want 1", s.calls)
+	}
+}
+
 func comparerTests() []test {
 	const label = "Comparer"
 

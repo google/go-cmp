@@ -49,6 +49,9 @@ type formatOptions struct {
 	// a slice or map node.
 	TypeMode typeMode
 
+	// detail tracks truncation of changed values across the report.
+	detail *valueDetail
+
 	// formatValueOptions are options specific to printing reflect.Values.
 	formatValueOptions
 }
@@ -118,6 +121,10 @@ func (opts formatOptions) FormatDiff(v *valueNode, ptrs *pointerReferences) (out
 	isBytes := v.Type.Kind() == reflect.Slice && v.Type.Elem() == byteType
 	isEqualBytes := isBytes && v.NumDiff+v.NumIgnored+v.NumTransformed == 0
 	if v.MaxDepth == 0 || isEqualBytes {
+		// Leave context records and the number of differences unchanged.
+		if v.NumDiff == 0 {
+			opts.detail = nil
+		}
 		switch opts.DiffMode {
 		case diffUnknown, diffIdentical:
 			// Format Equal.
