@@ -31,6 +31,32 @@ func SortKeys(vs []reflect.Value) []reflect.Value {
 	return vs2
 }
 
+// MapEntry is a map key and its associated value.
+type MapEntry struct {
+	Key   reflect.Value
+	Value reflect.Value
+}
+
+// SortMap returns the map entries sorted by key, deduplicating keys if necessary.
+func SortMap(v reflect.Value) []MapEntry {
+	entries := make([]MapEntry, 0, v.Len())
+	for it := v.MapRange(); it.Next(); {
+		entries = append(entries, MapEntry{Key: it.Key(), Value: it.Value()})
+	}
+	if len(entries) == 0 {
+		return entries
+	}
+
+	sort.SliceStable(entries, func(i, j int) bool { return isLess(entries[i].Key, entries[j].Key) })
+	entries2 := entries[:1]
+	for _, e := range entries[1:] {
+		if isLess(entries2[len(entries2)-1].Key, e.Key) {
+			entries2 = append(entries2, e)
+		}
+	}
+	return entries2
+}
+
 // isLess is a generic function for sorting arbitrary map keys.
 // The inputs must be of the same type and must be comparable.
 func isLess(x, y reflect.Value) bool {
