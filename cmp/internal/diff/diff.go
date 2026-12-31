@@ -135,7 +135,16 @@ var randBool = rand.New(rand.NewSource(time.Now().Unix())).Intn(2) == 0
 // produces an edit-script with a minimal Levenshtein distance). This algorithm
 // favors performance over optimality. The exact output is not guaranteed to
 // be stable and may change over time.
-func Difference(nx, ny int, f EqualFunc) (es EditScript) {
+func Difference(nx, ny int, f EqualFunc) EditScript {
+	es, _ := DifferenceResult(nx, ny, f)
+	return es
+}
+
+// DifferenceResult is like Difference, except it also returns the aggregated
+// Result across the resulting edit-script. Each Identity or Modified edit
+// contributes the Result returned by f for that pair, and each UniqueX or
+// UniqueY edit contributes Result{NumDiff: 1}.
+func DifferenceResult(nx, ny int, f EqualFunc) (es EditScript, res Result) {
 	// This algorithm is based on traversing what is known as an "edit-graph".
 	// See Figure 1 from "An O(ND) Difference Algorithm and Its Variations"
 	// by Eugene W. Myers. Since D can be as large as N itself, this is
@@ -177,8 +186,8 @@ func Difference(nx, ny int, f EqualFunc) (es EditScript) {
 	//   - fwdFrontier.Y < revFrontier.Y
 	//
 	// Unless, it is time for the algorithm to terminate.
-	fwdPath := path{+1, point{0, 0}, make(EditScript, 0, (nx+ny)/2)}
-	revPath := path{-1, point{nx, ny}, make(EditScript, 0)}
+	fwdPath := path{+1, point{0, 0}, make(EditScript, 0, (nx+ny)/2), Result{}}
+	revPath := path{-1, point{nx, ny}, make(EditScript, 0), Result{}}
 	fwdFrontier := fwdPath.point // Forward search frontier
 	revFrontier := revPath.point // Reverse search frontier
 
@@ -241,21 +250,24 @@ forwardSearch:
 				stop1 = true // Hit top-right corner
 			case p.Y >= revPath.Y || p.X < fwdPath.X:
 				stop2 = true // Hit bottom-left corner
-			case f(p.X, p.Y).Equal():
-				// Match found, so connect the path to this point.
-				fwdPath.connect(p, f)
-				fwdPath.append(Identity)
-				// Follow sequence of matches as far as possible.
-				for fwdPath.X < revPath.X && fwdPath.Y < revPath.Y {
-					if !f(fwdPath.X, fwdPath.Y).Equal() {
-						break
-					}
-					fwdPath.append(Identity)
-				}
-				fwdFrontier = fwdPath.point
-				stop1, stop2 = true, true
 			default:
-				searchBudget-- // Match not found
+				if r := f(p.X, p.Y); r.Equal() {
+					// Match found, so connect the path to this point.
+					fwdPath.connect(p, f)
+					fwdPath.append(Identity, r)
+					// Follow sequence of matches as far as possible.
+					for fwdPath.X < revPath.X && fwdPath.Y < revPath.Y {
+						r := f(fwdPath.X, fwdPath.Y)
+						if !r.Equal() {
+							break
+						}
+						fwdPath.append(Identity, r)
+					}
+					fwdFrontier = fwdPath.point
+					stop1, stop2 = true, true
+				} else {
+					searchBudget-- // Match not found
+				}
 			}
 			debug.Update()
 		}
@@ -283,21 +295,24 @@ reverseSearch:
 				stop1 = true // Hit bottom-left corner
 			case fwdPath.Y >= p.Y || revPath.X < p.X:
 				stop2 = true // Hit top-right corner
-			case f(p.X-1, p.Y-1).Equal():
-				// Match found, so connect the path to this point.
-				revPath.connect(p, f)
-				revPath.append(Identity)
-				// Follow sequence of matches as far as possible.
-				for fwdPath.X < revPath.X && fwdPath.Y < revPath.Y {
-					if !f(revPath.X-1, revPath.Y-1).Equal() {
-						break
-					}
-					revPath.append(Identity)
-				}
-				revFrontier = revPath.point
-				stop1, stop2 = true, true
 			default:
-				searchBudget-- // Match not found
+				if r := f(p.X-1, p.Y-1); r.Equal() {
+					// Match found, so connect the path to this point.
+					revPath.connect(p, f)
+					revPath.append(Identity, r)
+					// Follow sequence of matches as far as possible.
+					for fwdPath.X < revPath.X && fwdPath.Y < revPath.Y {
+						r := f(revPath.X-1, revPath.Y-1)
+						if !r.Equal() {
+							break
+						}
+						revPath.append(Identity, r)
+					}
+					revFrontier = revPath.point
+					stop1, stop2 = true, true
+				} else {
+					searchBudget-- // Match not found
+				}
 			}
 			debug.Update()
 		}
@@ -316,16 +331,19 @@ finishSearch:
 	for i := len(revPath.es) - 1; i >= 0; i-- {
 		t := revPath.es[i]
 		revPath.es = revPath.es[:i]
-		fwdPath.append(t)
+		fwdPath.append(t, Result{})
 	}
+	fwdPath.res.NumSame += revPath.res.NumSame
+	fwdPath.res.NumDiff += revPath.res.NumDiff
 	debug.Finish()
-	return fwdPath.es
+	return fwdPath.es, fwdPath.res
 }
 
 type path struct {
 	dir   int // +1 if forward, -1 if reverse
 	point     // Leading point of the EditScript path
 	es    EditScript
+	res   Result
 }
 
 // connect appends any necessary Identity, Modified, UniqueX, or UniqueY types
@@ -336,46 +354,48 @@ func (p *path) connect(dst point, f EqualFunc) {
 		for dst.X > p.X && dst.Y > p.Y {
 			switch r := f(p.X, p.Y); {
 			case r.Equal():
-				p.append(Identity)
+				p.append(Identity, r)
 			case r.Similar():
-				p.append(Modified)
+				p.append(Modified, r)
 			case dst.X-p.X >= dst.Y-p.Y:
-				p.append(UniqueX)
+				p.append(UniqueX, Result{NumDiff: 1})
 			default:
-				p.append(UniqueY)
+				p.append(UniqueY, Result{NumDiff: 1})
 			}
 		}
 		for dst.X > p.X {
-			p.append(UniqueX)
+			p.append(UniqueX, Result{NumDiff: 1})
 		}
 		for dst.Y > p.Y {
-			p.append(UniqueY)
+			p.append(UniqueY, Result{NumDiff: 1})
 		}
 	} else {
 		// Connect in reverse direction.
 		for p.X > dst.X && p.Y > dst.Y {
 			switch r := f(p.X-1, p.Y-1); {
 			case r.Equal():
-				p.append(Identity)
+				p.append(Identity, r)
 			case r.Similar():
-				p.append(Modified)
+				p.append(Modified, r)
 			case p.Y-dst.Y >= p.X-dst.X:
-				p.append(UniqueY)
+				p.append(UniqueY, Result{NumDiff: 1})
 			default:
-				p.append(UniqueX)
+				p.append(UniqueX, Result{NumDiff: 1})
 			}
 		}
 		for p.X > dst.X {
-			p.append(UniqueX)
+			p.append(UniqueX, Result{NumDiff: 1})
 		}
 		for p.Y > dst.Y {
-			p.append(UniqueY)
+			p.append(UniqueY, Result{NumDiff: 1})
 		}
 	}
 }
 
-func (p *path) append(t EditType) {
+func (p *path) append(t EditType, r Result) {
 	p.es = append(p.es, t)
+	p.res.NumSame += r.NumSame
+	p.res.NumDiff += r.NumDiff
 	switch t {
 	case Identity, Modified:
 		p.add(p.dir, p.dir)
