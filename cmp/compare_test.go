@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -2952,6 +2953,124 @@ func project4Tests() []test {
 		wantEqual: false,
 		reason:    "inequal because some values are different",
 	}}
+}
+
+type countedEqual struct {
+	val   int
+	calls *atomic.Int64
+}
+
+func (a countedEqual) Equal(b countedEqual) bool {
+	a.calls.Add(1)
+	return a.val == b.val
+}
+
+func TestDeeplyNestedSlices(t *testing.T) {
+	nest := func(v any, depth int, wrap func(int, any) any) any {
+		for i := 0; i < depth; i++ {
+			v = wrap(i, v)
+		}
+		return v
+	}
+	wrapSlice := func(_ int, v any) any { return []any{v} }
+	wrapArray := func(_ int, v any) any { return [1]any{v} }
+	wrapMulti := func(i int, v any) any { return []any{i, v} }
+	wrapStruct := func(_ int, v any) any { return []struct{ X any }{{X: v}} }
+
+	check := func(t *testing.T, x, y any, calls *atomic.Int64, wantEq bool, maxEq, maxDiff int64, opts ...cmp.Option) {
+		t.Helper()
+		calls.Store(0)
+		if got := cmp.Equal(x, y, opts...); got != wantEq {
+			t.Fatalf("Equal = %v, want %v", got, wantEq)
+		}
+		if n := calls.Load(); n > maxEq {
+			t.Fatalf("Equal made %d leaf calls, want <= %d", n, maxEq)
+		}
+		calls.Store(0)
+		if diff := cmp.Diff(x, y, opts...); (diff == "") != wantEq {
+			t.Fatalf("Diff empty = %v, want %v (diff=%q)", diff == "", wantEq, diff)
+		}
+		if n := calls.Load(); n > maxDiff {
+			t.Fatalf("Diff made %d leaf calls, want <= %d", n, maxDiff)
+		}
+	}
+
+	t.Run("EqualSlice", func(t *testing.T) {
+		var calls atomic.Int64
+		a := nest(countedEqual{val: 1, calls: &calls}, 12, wrapSlice)
+		check(t, a, a, &calls, true, 4, 4)
+	})
+	t.Run("UnequalSlice", func(t *testing.T) {
+		var calls atomic.Int64
+		a := nest(countedEqual{val: 1, calls: &calls}, 8, wrapSlice)
+		b := nest(countedEqual{val: 2, calls: &calls}, 8, wrapSlice)
+		check(t, a, b, &calls, false, 4, 30)
+	})
+	t.Run("UnequalArray", func(t *testing.T) {
+		var calls atomic.Int64
+		a := nest(countedEqual{val: 1, calls: &calls}, 8, wrapArray)
+		b := nest(countedEqual{val: 2, calls: &calls}, 8, wrapArray)
+		check(t, a, b, &calls, false, 4, 30)
+	})
+	t.Run("MultiElement", func(t *testing.T) {
+		var calls atomic.Int64
+		a := nest(countedEqual{val: 1, calls: &calls}, 8, wrapMulti)
+		b := nest(countedEqual{val: 2, calls: &calls}, 8, wrapMulti)
+		check(t, a, b, &calls, false, 4, 30)
+	})
+	t.Run("StructWrapped", func(t *testing.T) {
+		var calls atomic.Int64
+		a := nest(countedEqual{val: 1, calls: &calls}, 8, wrapStruct)
+		b := nest(countedEqual{val: 2, calls: &calls}, 8, wrapStruct)
+		check(t, a, b, &calls, false, 4, 30)
+	})
+	t.Run("Options", func(t *testing.T) {
+		type emptyLeaf struct {
+			Leaf  countedEqual
+			Empty []int
+		}
+		var calls atomic.Int64
+		a := nest(emptyLeaf{Leaf: countedEqual{val: 1, calls: &calls}, Empty: []int{}}, 10, wrapSlice)
+		b := nest(emptyLeaf{Leaf: countedEqual{val: 1, calls: &calls}, Empty: nil}, 10, wrapSlice)
+		check(t, a, b, &calls, true, 4, 4, cmpopts.EquateEmpty())
+
+		optIgnore := cmpopts.IgnoreSliceElements(func(x any) bool {
+			s, ok := x.(string)
+			return ok && s == "skip"
+		})
+		va := nest(countedEqual{val: 1, calls: &calls}, 8, func(_ int, v any) any { return []any{"skip", v} })
+		vb := nest(countedEqual{val: 2, calls: &calls}, 8, wrapSlice)
+		check(t, va, vb, &calls, false, 4, 30, optIgnore)
+	})
+}
+
+func BenchmarkNestedSlices(b *testing.B) {
+	nest := func(v any, depth int) any {
+		for i := 0; i < depth; i++ {
+			v = []any{v}
+		}
+		return v
+	}
+	a := nest(1, 10)
+	c := nest(2, 10)
+	b.Run("Equal", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			cmp.Equal(a, a)
+		}
+	})
+	b.Run("Unequal", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			cmp.Equal(a, c)
+		}
+	})
+	b.Run("DiffUnequal", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			cmp.Diff(a, c)
+		}
+	})
 }
 
 // BenchmarkBytes benchmarks the performance of performing Equal or Diff on

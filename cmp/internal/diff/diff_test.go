@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+
+	"github.com/google/go-cmp/cmp/internal/flags"
 )
 
 func TestDifference(t *testing.T) {
@@ -444,6 +446,71 @@ func TestResult(t *testing.T) {
 		}
 		if got := tt.result.Similar(); got != tt.wantSimilar {
 			t.Errorf("%#v.Similar() = %v, want %v", tt.result, got, tt.wantSimilar)
+		}
+	}
+}
+
+func TestDifferenceResult(t *testing.T) {
+	oldDet, oldRand := flags.Deterministic, randBool
+	defer func() {
+		flags.Deterministic, randBool = oldDet, oldRand
+	}()
+	flags.Deterministic = false
+
+	// Multi-field result function so non-unit NumSame/NumDiff counts are tested.
+	compare := func(x, y string) EqualFunc {
+		return func(ix, iy int) Result {
+			switch {
+			case x[ix] == y[iy]:
+				return Result{NumSame: 3}
+			case unicode.ToUpper(rune(x[ix])) == unicode.ToUpper(rune(y[iy])):
+				return Result{NumSame: 2, NumDiff: 1}
+			default:
+				return Result{NumDiff: 3}
+			}
+		}
+	}
+
+	cases := []struct {
+		name string
+		x, y string
+	}{
+		{"Empty", "", ""},
+		{"Equal", "abcdef", "abcdef"},
+		{"Mixed", "01234abcde56789xyz", "01234ABCDE56789uvw"},
+		{"ReverseMerge", "XXXXX0123456789YYYYY", "aaaaa0123456789bbbbb"},
+		{"SearchBudgetExhausted", strings.Repeat("a", 200), strings.Repeat("b", 200)},
+	}
+
+	for _, startFwd := range []bool{true, false} {
+		randBool = startFwd
+		for _, tc := range cases {
+			f := compare(tc.x, tc.y)
+			es, got := DifferenceResult(len(tc.x), len(tc.y), f)
+			if es2 := Difference(len(tc.x), len(tc.y), f); es.String() != es2.String() {
+				t.Fatalf("%s (fwd=%v): DifferenceResult script %q != Difference %q", tc.name, startFwd, es, es2)
+			}
+			var want Result
+			var ix, iy int
+			for _, e := range es {
+				switch e {
+				case Identity, Modified:
+					r := f(ix, iy)
+					want.NumSame += r.NumSame
+					want.NumDiff += r.NumDiff
+					ix++
+					iy++
+				case UniqueX:
+					want.NumDiff++
+					ix++
+				case UniqueY:
+					want.NumDiff++
+					iy++
+				}
+			}
+			if got != want {
+				t.Errorf("%s (fwd=%v): got Result %+v, want %+v (es=%q)", tc.name, startFwd, got, want, es)
+			}
 		}
 	}
 }

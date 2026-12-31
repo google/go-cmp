@@ -178,6 +178,11 @@ type state struct {
 	// It is safe for statelessCompare to mutate this value.
 	dynChecker dynChecker
 
+	// sliceCalls counts non-nil slice/array comparisons performed during this
+	// comparison so compareSlice can detect nested slice comparisons.
+	// It is safe for statelessCompare to mutate this value.
+	sliceCalls int
+
 	// These fields, once set by processOption, will not change.
 	exporters []exporter // List of exporters for structs with unexported fields
 	opts      Options    // List of all fundamental and filter options
@@ -419,6 +424,7 @@ func (s *state) compareSlice(t reflect.Type, vx, vy reflect.Value) {
 		s.report(vx.IsNil() && vy.IsNil(), 0)
 		return
 	}
+	s.sliceCalls++
 
 	// NOTE: It is incorrect to call curPtrs.Push on the slice header pointer
 	// since slices represents a list of pointers, rather than a single pointer.
@@ -474,9 +480,35 @@ func (s *state) compareSlice(t reflect.Type, vx, vy reflect.Value) {
 	}
 
 	// Compute an edit-script for slices vx and vy (excluding ignored elements).
-	edits := diff.Difference(len(indexesX), len(indexesY), func(ix, iy int) diff.Result {
-		return s.statelessCompare(withIndexes(indexesX[ix], indexesY[iy]))
+	// Cache unequal nested-slice pair results within this slice so
+	// diff.DifferenceResult does not repeatedly traverse nested slices during
+	// reverse search and path connection. Comparing elements of a flat slice
+	// leaves s.sliceCalls unchanged, so the common path needs no map.
+	type indexPair struct{ ix, iy int }
+	var pairResults map[indexPair]diff.Result
+	edits, res := diff.DifferenceResult(len(indexesX), len(indexesY), func(ix, iy int) diff.Result {
+		key := indexPair{indexesX[ix], indexesY[iy]}
+		if pairResults != nil {
+			if r, ok := pairResults[key]; ok {
+				return r
+			}
+		}
+		before := s.sliceCalls
+		r := s.statelessCompare(withIndexes(key.ix, key.iy))
+		if s.sliceCalls != before && !r.Equal() {
+			if pairResults == nil {
+				pairResults = make(map[indexPair]diff.Result)
+			}
+			pairResults[key] = r
+		}
+		return r
 	})
+
+	if len(s.reporters) == 0 {
+		s.result.NumSame += res.NumSame
+		s.result.NumDiff += res.NumDiff
+		return
+	}
 
 	// Replay the ignore-scripts and the edit-script.
 	var ix, iy int
