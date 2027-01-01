@@ -341,6 +341,12 @@
 - 	s"hello": "goodbye",
   }
 >>> TestDiff/Reporter/NonAmbiguousStringerMapKey
+<<< TestDiff/Reporter/NaNMapKey
+  map[float64]int(
+- 	{NaN: 1},
++ 	{NaN: 2},
+  )
+>>> TestDiff/Reporter/NaNMapKey
 <<< TestDiff/Reporter/InvalidUTF8
   any(
 - 	cmp_test.MyString("\xed\xa0\x80"),

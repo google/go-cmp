@@ -993,6 +993,15 @@ func reporterTests() []test {
 		wantEqual: false,
 		reason:    "reporter should call String as there is no ambiguity between the two map keys",
 	}, {
+		label: label + "/NaNMapKey",
+		x:     map[float64]int{math.NaN(): 1},
+		y:     map[float64]int{math.NaN(): 2},
+		opts: []cmp.Option{
+			cmp.Comparer(func(x, y map[float64]int) bool { return reflect.DeepEqual(x, y) }),
+		},
+		wantEqual: false,
+		reason:    "reporter should print both values for NaN map keys without panicking",
+	}, {
 		label:     label + "/InvalidUTF8",
 		x:         MyString("\xed\xa0\x80"),
 		wantEqual: false,
