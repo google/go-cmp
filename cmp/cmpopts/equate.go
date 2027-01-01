@@ -67,8 +67,16 @@ func areRealF32s(x, y float32) bool {
 	return areRealF64s(float64(x), float64(y))
 }
 func (a approximator) compareF64(x, y float64) bool {
+	diff := math.Abs(x - y)
 	relMarg := a.frac * math.Min(math.Abs(x), math.Abs(y))
-	return math.Abs(x-y) <= math.Max(a.marg, relMarg)
+	if math.IsInf(diff, 1) && math.IsInf(relMarg, 1) && !math.IsInf(a.frac, 0) {
+		// Avoid treating +Inf <= +Inf as equal by comparing the scaled values.
+		scale := math.Max(math.Abs(x), math.Abs(y))
+		diff = math.Abs(x/scale - y/scale)
+		relMarg = a.frac * (math.Min(math.Abs(x), math.Abs(y)) / scale)
+		return diff <= math.Max(a.marg/scale, relMarg)
+	}
+	return diff <= math.Max(a.marg, relMarg)
 }
 func (a approximator) compareF32(x, y float32) bool {
 	return a.compareF64(float64(x), float64(y))
